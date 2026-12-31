@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#080623" />
-    <title>NEON BREAKOUT 2.0</title>
+    <title>NEON BREAKOUT 2.1</title>
     <style>
       * {
         box-sizing: border-box;
@@ -327,6 +327,135 @@
         width: 100%;
         height: 85px;
       }
+      #hearts {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      #hearts small {
+        font: italic 900 10px Arial;
+        letter-spacing: 0.6px;
+      }
+      #panel .eyebrow {
+        color: #bcb2fb;
+        font: 800 11px monospace;
+        letter-spacing: 2px;
+        margin: 0 0 12px;
+        text-transform: uppercase;
+      }
+      #panel .pick {
+        display: flex;
+        align-items: center;
+        text-align: left;
+        gap: 13px;
+        position: relative;
+        width: 100%;
+        margin: 12px 0 0;
+        padding: 17px 12px;
+        border-radius: 12px;
+        border: 1px solid var(--edge);
+        background: linear-gradient(110deg, var(--tint), #0c0c2b 85%);
+      }
+      .pick:after {
+        content: '›';
+        position: absolute;
+        right: 12px;
+        color: var(--edge);
+        font-size: 26px;
+      }
+      .pick svg {
+        flex: none;
+        width: 46px;
+        height: 46px;
+        color: var(--edge);
+        filter: drop-shadow(0 0 6px var(--edge));
+      }
+      .pick span {
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .pick em {
+        display: block;
+        font: 900 italic 18px Arial;
+        color: var(--edge);
+        letter-spacing: 1px;
+        margin-bottom: 4px;
+      }
+      .pick:active {
+        border-color: white;
+      }
+      #panel .again {
+        color: var(--aqua);
+        border: 1px solid #65fff954;
+        border-radius: 8px;
+        justify-content: center;
+        width: 100%;
+      }
+      #panel .run {
+        margin: 16px 0 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font: 800 13px monospace;
+        color: #dfdfff;
+      }
+      .progress {
+        height: 8px;
+        background: #02051d;
+        border-radius: 5px;
+        overflow: hidden;
+      }
+      .progress i {
+        display: block;
+        height: 100%;
+        background: linear-gradient(90deg, #6851ff, #19fff1);
+      }
+      #panel .record {
+        margin: 9px 0 0;
+        font: 700 13px Arial;
+        letter-spacing: 1px;
+        color: #ffdb74;
+      }
+      #panel .summary {
+        margin: 9px 0;
+        font-size: 13px;
+        color: #d6d4f4;
+      }
+      @media (max-width: 370px), (max-height: 570px) {
+        #panel {
+          padding: 15px 13px;
+        }
+        #panel .pick {
+          padding: 9px;
+          gap: 8px;
+          margin-top: 8px;
+        }
+        .pick svg {
+          width: 34px;
+          height: 34px;
+        }
+        .pick span {
+          font-size: 12px;
+        }
+        .pick em {
+          font-size: 15px;
+        }
+        #panel h2 {
+          font-size: 23px;
+          margin: 0 0 7px;
+        }
+        #panel .eyebrow {
+          margin: 0 0 7px;
+        }
+        #panel .main {
+          margin-top: 10px;
+          height: 44px;
+        }
+        #panel .link {
+          margin-top: 5px;
+          padding: 8px;
+        }
+      }
       @media (max-height: 540px) {
         :root {
           --top: max(env(safe-area-inset-top), 7px);
@@ -394,7 +523,7 @@
           </svg>
         </button>
       </div>
-      <h1 aria-label="NEON BREAKOUT 2.0">
+      <h1 aria-label="NEON BREAKOUT 2.1">
         <svg viewBox="0 0 740 295" aria-hidden="true">
           <defs>
             <linearGradient id="ice" x2="0" y2="1">
@@ -461,7 +590,7 @@
               letter-spacing="5"
               font-style="italic"
             >
-              V 2.0
+              V 2.1
             </text>
           </g>
         </svg>
@@ -470,7 +599,7 @@
         <button class="main" id="startButton" aria-label="ゲームスタート">
           <svg viewBox="0 0 24 24"><path d="M4 1 23 12 4 23Z" /></svg><span>START</span>
         </button>
-        <p>ラインを描いて、ボールを跳ね返そう！</p>
+        <p>なぞって、当たる直前に指を離そう！</p>
         <button class="link" id="help">
           <svg viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="9.5" />
@@ -482,7 +611,7 @@
     <div id="hud" hidden>
       <div>
         <div id="world"></div>
-        <div id="hearts"></div>
+        <div id="hearts"><span id="life"></span><small id="skill"></small></div>
       </div>
       <div id="score"></div>
       <button id="pause" class="round" aria-label="一時停止">
@@ -522,7 +651,8 @@
         }
       }
       const prefs = { volume: 65, mute: false, eco: false, ...read('prefs', {}) };
-      let best = read('best', 0),
+      // 得点体系の異なる2.0とは記録を分け、音量と省エネ設定を共有する。
+      let best = read('best21', 0),
         mode = 'home',
         stage = 0,
         score = 0,
@@ -562,6 +692,29 @@
         drawCount = 0,
         cooldown = 0,
         activePointer = null;
+      const upgrades = {
+        thunder: ['THUNDER', '隣のブロックも1個破壊', '#ffdb5f', 'M28 3 7 28h14l-3 17 23-28H27Z'],
+        shield: [
+          'SHIELD',
+          '落下を1回だけ防ぐ',
+          '#5efffa',
+          'M24 3 42 10v10Q42 35 24 45 6 35 6 20V10ZM15 22l6 6 12-13',
+        ],
+        boost: [
+          'BOOST',
+          'FEVERが10秒から15秒に',
+          '#fb85ff',
+          'M6 26 24 7l18 19H32l-8-8-8 8ZM9 41l15-15 15 15H28l-4-4-4 4Z',
+        ],
+      };
+      let skill = '',
+        doubleShot = false,
+        perfectCount = 0,
+        arcs = [],
+        lastBeat = -1;
+      const feverDuration = () => (skill === 'boost' ? 15 : 10);
+      const dangerY = () => H * 0.85;
+      const grade = (seconds) => (seconds <= 0.100000001 ? 'PERFECT' : seconds <= 0.200000001 ? 'GREAT' : 'GOOD');
       const ball = { x: 0, y: 0, vx: 0, vy: 0, r: 8, fast: false, small: false };
       const light = () => prefs.eco || low;
       const number = (n) => String(n).padStart(6, '0');
@@ -952,7 +1105,7 @@
                 [0, 1, 8, 5],
               ][stage][(beat >> 4) % 4] /
                 12);
-          const interval = 15 / ([110, 124, 138][stage] + (fever ? 15 : 0));
+          const interval = 15 / ([110, 124, 138][stage] + (fever ? 15 : 0) + (lives === 1 ? 9 : 0));
           if (i % 4 === 0 || ((stage === 2 || fever) && i === 10)) tone(148, 'sine', 0.18, 0.36, 39, delay);
           if (i % 4 === 2 || fever) tone(7800, 'noise', 0.054, 0.054, 0, delay);
           if (i % 8 === 4) tone(1600, 'noise', 0.14, 0.14, 0, delay);
@@ -1051,7 +1204,9 @@
           drawPlay();
         }
       }
-      function loadStage(index) {
+      function loadStage(index, choice = '') {
+        skill = choice;
+        arcs = [];
         stage = index;
         mode = 'play';
         stageTime = 0;
@@ -1095,6 +1250,8 @@
       }
       function resetBall(intro) {
         clearLine();
+        doubleShot = false;
+        lastBeat = -1;
         trail = [];
         lastShot = null;
         combo = 0;
@@ -1111,13 +1268,17 @@
         });
         ready = intro ? 1.45 : 1.12;
       }
-      function start() {
+      function start(retry = false) {
         initAudio();
+        perfectCount = 0;
         score = 0;
         lives = 3;
         canReplay = true;
         drawCount = maxCombo = 0;
         loadStage(0);
+        if (retry === true) ready = 0.48;
+        acc = 0;
+        lastFrame = performance.now();
         soundLevel();
         tone(240, 'triangle', 0.46, 0.34, 960);
       }
@@ -1128,11 +1289,13 @@
         const set = (k, v) => {
           if ($(k).textContent !== v) $(k).textContent = v;
         };
-        set('hearts', '♥'.repeat(lives) + '♡'.repeat(3 - lives));
+        set('life', '♥'.repeat(lives) + '♡'.repeat(3 - lives));
+        set('skill', skill ? upgrades[skill][0] : '');
+        $('skill').style.color = skill ? upgrades[skill][2] : '';
         set('score', number(score));
         set('next', next === 1 ? '次は加速' : next === 2 ? '次は縮小' : '加速まで ' + (10 - (drawCount % 10)));
         $('next').style.color = lineColors[next];
-        $('fill').style.transform = 'scaleX(' + (fever ? fever / 10 : charge / 100) + ')';
+        $('fill').style.transform = 'scaleX(' + (fever ? fever / feverDuration() : charge / 100) + ')';
         set('clock', fever ? 'FEVER ' + Math.ceil(fever) + 's' : 'FEVER');
         $('clock').style.color = fever ? '#ffdf62' : 'white';
       }
@@ -1173,6 +1336,7 @@
         const { start: a, end: b } = drawing;
         if (Math.hypot(a.x - b.x, a.y - b.y) > 10) {
           line = drawing;
+          line.released = stageTime;
           drawCount++;
           updateHUD();
         }
@@ -1223,7 +1387,21 @@
         ['#ff4773', '#ff5445', '#ff7c27', '#ffcb37', '#fff07d', '#ffa238', '#ff6439', '#ff3e73'],
       ];
       const brickColor = (b) => (b.solid ? '#8799c3' : palettes[stage][b.row]);
-      function breakBrick(b) {
+      function addCharge(amount) {
+        if (!amount || !remaining) return;
+        // 発動中のタイミングボーナスは次回に持ち越し、無限延長は防ぐ。
+        charge = Math.min(fever ? 90 : 100, charge + amount);
+        if (charge >= 100) {
+          charge = 0;
+          fever = feverDuration();
+          label(W / 2, H * 0.6, powers[stage] + ' !', '#ffdc44', 24, 1.25);
+          burst(ball.x, ball.y, '#ffdf48', 40);
+          whoosh();
+          beat = 0;
+        }
+      }
+      function breakBrick(b, secondary = false) {
+        if (!b.alive || b.solid) return;
         b.alive = false;
         remaining--;
         combo++;
@@ -1231,7 +1409,7 @@
         const x = b.x + bw / 2,
           y = b.y + bh / 2,
           col = brickColor(b);
-        const points = 10 * Math.max(fever ? 3 : 1, multiplier(combo));
+        const points = (doubleShot ? 20 : 10) * Math.max(fever ? 3 : 1, multiplier(combo));
         score += points;
         burst(x, y, col, 13);
         wave(x, y, col, 35);
@@ -1240,17 +1418,7 @@
         shake = Math.max(shake, 0.055);
         const word = { 3: 'NICE!', 5: 'GREAT!', 10: 'AMAZING!', 15: 'UNSTOPPABLE!' }[combo];
         if (word) label(W * 0.5, H * 0.51, word + '  ×' + multiplier(combo), '#ffed81', 23);
-        if (!fever && remaining) {
-          charge = Math.min(100, charge + 10);
-          if (charge >= 100) {
-            charge = 0;
-            fever = 10;
-            label(W / 2, H * 0.63, powers[stage] + ' !', '#ffdc44', 24, 1.25);
-            burst(ball.x, ball.y, '#ffdf48', 40);
-            whoosh();
-            beat = 0;
-          }
-        }
+        if (!fever) addCharge(10);
         if (!remaining) {
           mode = 'transition';
           transition = 0;
@@ -1260,6 +1428,16 @@
           wave(x, y, '#ffe184', Math.max(W, H) * 0.72);
           tone(98, 'sine', 0.88, 0.72, 28);
           tone(760, 'noise', 0.61, 0.43);
+        } else if (skill === 'thunder' && !secondary) {
+          // 一度の直撃につき上下左右から1個だけ。追加破壊からの連鎖は行わない。
+          const neighbor = bricks.find(
+            (q) => q.alive && !q.solid && Math.abs(q.c - b.c) + Math.abs(q.row - b.row) === 1,
+          );
+          if (neighbor) {
+            arcs.push({ x, y, u: neighbor.x + bw / 2, v: neighbor.y + bh / 2, life: 0.22 });
+            tone(1800, 'sawtooth', 0.12, 0.075, 170);
+            breakBrick(neighbor, true);
+          }
         }
         updateHUD();
       }
@@ -1274,6 +1452,41 @@
           ball.vy = ball.vy < 0 ? -0.22 : 0.22;
           ball.vx = Math.sign(ball.vx) * Math.sqrt(1 - ball.vy ** 2);
         }
+      }
+      function timeBonus(x, y) {
+        const rank = grade(stageTime - line.released);
+        const perfect = rank === 'PERFECT';
+        doubleShot = y >= dangerY();
+        const gain = (perfect ? 20 : rank === 'GREAT' ? 10 : 0) * (lives === 1 ? 2 : 1);
+        const color = perfect ? '#ffec7a' : rank === 'GREAT' ? '#75fffd' : '#ffffff';
+        const text = (perfect && doubleShot ? 'SUPER PERFECT' : rank) + (doubleShot ? '  ×2' : '');
+        const px = clamp(
+          x,
+          left + Math.min(118, (right - left) * 0.42),
+          right - Math.min(118, (right - left) * 0.42),
+        );
+        // 球の進行方向を避け、下端での成功表示は点線の上に収める。
+        const py = doubleShot
+          ? dangerY() - Math.max(38, 47 * unit)
+          : clamp(y + (ball.vy < 0 ? 46 : -46) * unit, topY + 36, dangerY() - Math.max(38, 47 * unit));
+        label(px, py, text, color, perfect ? 22 : 16, perfect ? 0.79 : 0.53);
+        if (perfect) {
+          perfectCount++;
+          ['#ff5199', '#ffdc51', '#61ffdd', '#799dff', '#ca76ff'].forEach((c, i) =>
+            wave(x, y, c, unit * (52 + 15 * i)),
+          );
+          if (doubleShot) burst(x, y, '#ffe86f', 26);
+          tone(990, 'sine', 0.18, 0.2, 1320, 0.02);
+          tone(1480, 'sine', 0.22, 0.17, 1980, 0.08);
+        } else if (gain) tone(920, 'triangle', 0.17, 0.17, 1240, 0.04);
+        if (gain) {
+          const delta = Math.min(gain, (fever ? 90 : 100) - charge);
+          if (delta > 0)
+            label(px, py + 21 * unit, (fever ? 'NEXT ' : 'FEVER ') + '+' + delta + '%', color, 13, 0.6);
+          addCharge(gain);
+        }
+        updateHUD();
+        return perfect;
       }
       function hitLine() {
         const { start: a, end: b, type } = line;
@@ -1299,7 +1512,7 @@
         wave(x, y, lineColors[type]);
         burst(x, y, lineColors[type], 19);
         shake = 0.1;
-        frozen = 0.038;
+        frozen = timeBonus(x, y) ? 0.065 : 0.038;
         combo = 0;
         cooldown = 0.2;
         line = null;
@@ -1343,12 +1556,26 @@
         }
       }
       function miss() {
+        if (skill === 'shield') {
+          skill = '';
+          ball.y = H - ball.r - 1;
+          ball.vy = -Math.abs(ball.vy);
+          doubleShot = false;
+          combo = 0;
+          wave(ball.x, H, '#55fff4', 160);
+          burst(ball.x, H, '#60fffa', 40);
+          label(W / 2, H * 0.8, 'SHIELD SAVE', '#5efffa', 21);
+          tone(300, 'triangle', 0.42, 0.37, 1420);
+          updateHUD();
+          return;
+        }
         lives--;
-        updateHUD();
         tone(230, 'sawtooth', 0.43, 0.19, 46);
         burst(ball.x, H - 10, '#ff2954', 22);
-        if (lives > 0) resetBall(false);
-        else result(false);
+        if (lives > 0) {
+          resetBall(false);
+          updateHUD();
+        } else result(false);
       }
       function advance(dt) {
         const speed = [360, 480, 600][stage] * unit * (ball.fast ? 1.6 : 1);
@@ -1505,6 +1732,7 @@
       }
       function effects(dt) {
         if (lastShot && (lastShot.life -= dt) <= 0) lastShot = null;
+        arcs = arcs.filter((a) => (a.life -= dt) > 0);
         for (const p of particles) {
           p.x += p.vx * dt;
           p.y += p.vy * dt;
@@ -1522,6 +1750,12 @@
         shake = Math.max(0, shake - dt);
       }
       function drawEffects() {
+        for (const a of arcs) {
+          ctx.globalAlpha = Math.min(1, a.life * 9);
+          stroke(ctx, a.x, a.y, a.u, a.v, '#ffab3955', 10);
+          lightning(a.x, a.y, a.u, a.v, '#fff99a', 3);
+        }
+        ctx.globalAlpha = 1;
         for (const p of particles) {
           ctx.globalAlpha = p.life / p.total;
           ctx.fillStyle = p.col;
@@ -1556,9 +1790,44 @@
           grad.addColorStop(1, c + '00');
           rect(ctx, x, 0, end - x, H, grad);
         }
-        if (fever < 3) caption(Math.ceil(fever), W * 0.5, H * 0.72, 42 * unit, '#ffe442');
+        if (fever < 3) caption(Math.ceil(fever), W * 0.5, H * 0.665, 38 * unit, '#ffe442');
+      }
+      function drawZone() {
+        const y = dangerY(),
+          w = right - left;
+        const pulse = light() ? 0 : (1 + Math.cos(((elapsed - lastBeat) * tau) / 0.8)) * 0.5;
+        if (lives === 1) {
+          ctx.save();
+          ctx.globalAlpha = 0.33 + pulse * 0.38;
+          for (const x of [left, right]) {
+            const edge = x === left ? 22 : -22;
+            const g = ctx.createLinearGradient(x, 0, x + edge, 0);
+            g.addColorStop(0, '#ff154c');
+            g.addColorStop(1, '#ff154c00');
+            rect(ctx, x, 0, edge, H, g);
+          }
+          ctx.restore();
+        }
+        const tint = doubleShot ? '#ffb326' : '#ff2462';
+        rect(ctx, left, y, w, H - y, gradient(ctx, y, H, [tint + '0d', tint + '53']));
+        ctx.save();
+        ctx.setLineDash([6, 6]);
+        stroke(ctx, left, y, right, y, tint + 'cc', 1.5);
+        ctx.restore();
+        caption(
+          doubleShot ? '×2 ACTIVE' : 'RISK ×2',
+          W / 2,
+          y + Math.min(24, H * 0.045),
+          12,
+          doubleShot ? '#ffe096' : '#ff99bc',
+        );
+        if (skill === 'shield') {
+          stroke(ctx, left, H - 6, right, H - 6, '#33fcff66', 8);
+          stroke(ctx, left, H - 6, right, H - 6, '#93ffff', 2);
+        }
       }
       function drawPlay() {
+        drawZone();
         ctx.save();
         if (shake > 0 && !light())
           ctx.translate((Math.random() - 0.5) * 42 * shake, (Math.random() - 0.5) * 42 * shake);
@@ -1572,8 +1841,16 @@
         drawEffects();
         ctx.restore();
         if (ready > 0) {
-          caption(ready > 1.12 ? worlds[stage] : 'READY', W / 2, H * 0.64, 26 * unit, colors[stage]);
-          if (stage === 0 && !score) {
+          caption(
+            lives === 1 ? 'LAST LIFE' : ready > 1.12 ? worlds[stage] : 'READY',
+            W / 2,
+            H * 0.64,
+            26 * unit,
+            lives === 1 ? '#ff658e' : colors[stage],
+          );
+          if (lives === 1) {
+            caption('タイミングボーナス 2倍', W / 2, H * 0.72, 15, '#ffb0c5');
+          } else if (stage === 0 && !score && lives === 3 && stageTime + ready > 1) {
             const p = Math.min(1, (1.45 - ready) * 1.48),
               len = (right - left) * 0.18;
             const y = H * 0.77;
@@ -1666,11 +1943,16 @@
             for (let i = 0; i < 4; i++) tone(330 * 1.26 ** i, 'sine', 0.74, 0.24, 330 * 1.26 ** i, i * 0.12);
             wave(W / 2, H / 2, '#fff2a0', W * 0.75);
           }
-          if (stage < 2 && transition >= 2.55) loadStage(stage + 1);
+          if (stage < 2 && transition >= 2.55) chooseUpgrade();
           else if (stage === 2 && transition >= 4.15) result(true);
           return;
         }
         stageTime += dt;
+        if (lives === 1 && elapsed - lastBeat >= 0.8) {
+          lastBeat = elapsed;
+          tone(108, 'sine', 0.17, 0.34, 49);
+          tone(88, 'sine', 0.13, 0.2, 43, 0.145);
+        }
         effects(dt);
         for (const b of bricks) if (b.flash) b.flash = Math.max(0, b.flash - dt);
         if (fever > 0) {
@@ -1703,6 +1985,55 @@
         advance(dt);
       }
 
+      function chooseUpgrade() {
+        mode = 'choose';
+        clearLine();
+        const next = stage + 1;
+        const cards = Object.entries(upgrades)
+          .map(
+            ([key, [name, description, color, path]]) =>
+              '<button data-choice="' +
+              key +
+              '" class="pick" style="--edge:' +
+              color +
+              ';--tint:' +
+              color +
+              '2c">' +
+              '<svg viewBox="0 0 48 48" aria-hidden="true"><path stroke-width="2.6" fill="' +
+              color +
+              '38" d="' +
+              path +
+              '"/></svg>' +
+              '<span><em>' +
+              name +
+              '</em>' +
+              description +
+              '</span></button>',
+          )
+          .join('');
+        modal(
+          'POWER UP',
+          '<div class="eyebrow">STAGE 0' +
+            (next + 1) +
+            ' / ' +
+            worlds[next] +
+            '</div>' +
+            '<p>次のステージで使う能力を1つ選ぼう</p>' +
+            cards,
+          [],
+        );
+        for (const button of $('panel').querySelectorAll('.pick')) {
+          button.onclick = () => {
+            if (mode !== 'choose') return;
+            closeModal();
+            initAudio();
+            loadStage(next, button.dataset.choice);
+            lastFrame = performance.now();
+            acc = 0;
+            tone(430, 'triangle', 0.32, 0.28, 1120);
+          };
+        }
+      }
       function modal(title, content, actions) {
         $('panel').innerHTML = '<h2 id="heading">' + title + '</h2>' + content;
         for (const [i, [name, fn]] of actions.entries()) {
@@ -1713,6 +2044,7 @@
           $('panel').appendChild(b);
         }
         $('overlay').hidden = false;
+        $('panel').scrollTop = 0;
         $('home').inert = true;
         $('hud').inert = true;
         $('panel').querySelector('button').focus({ preventScroll: true });
@@ -1787,7 +2119,10 @@
             '<div class="left"><p><b>なぞって離す</b> と、短い間だけラインが出現。角度を変えて狙いを定めよう。1本ずつ描けます。</p>' +
             '<p><b>金色</b> は10本ごとに加速。最終面ではその間の5本目に <b style="color:#df9aff">紫色</b> が出て、球が小さくなります。銀色のブロックは壊せません。裏側は横の壁を使って狙おう。</p>' +
             '<p><b>コンボ</b> は次の反射までの連続破壊数。3・5・10・15個で倍率が1.5・2・3・5倍に上がります。</p>' +
-            '<p><b>FEVER</b> は10個壊すと10秒間発動。ブロックを貫通し、得点は3倍とコンボ倍率の高い方を適用します。</p></div>',
+            '<p><b>PERFECT</b>　指を離して0.1秒以内に反射するとゲージ＋20％。0.2秒以内の GREAT は＋10％。残りライフ1でこのボーナスが2倍！</p>' +
+            '<p><b>RISK ×2</b>　下の点線より下で返すと、次のライン反射までブロックの得点が2倍。落下やシールド発動で解除されます。</p>' +
+            '<p><b>FEVER</b>　ブロック1個でゲージ＋10％。満タンで10秒間貫通し、3倍とコンボ倍率の高い方を適用。発動中のタイミングボーナスは次回分に最大90％まで貯まります。</p>' +
+            '<p>面をクリアすると次の面で使う強化を1つ選べます。復活は1回限りで得点をリセットします。</p></div>',
           [
             [
               '戻る',
@@ -1804,51 +2139,86 @@
       function record() {
         if (score <= best) return;
         best = score;
-        save('best', best);
+        save('best21', best);
         $('best').textContent = number(best);
       }
+      function continueStage() {
+        if (!canReplay || mode !== 'result') return;
+        closeModal();
+        initAudio();
+        canReplay = false;
+        lives = 3;
+        score = maxCombo = charge = perfectCount = 0;
+        arcs = [];
+        particles = [];
+        rings = [];
+        labels = [];
+        mode = 'play';
+        resetBall(false);
+        ready = 0.48;
+        acc = 0;
+        lastFrame = performance.now();
+        updateHUD();
+      }
       function result(won) {
+        const previous = best;
         record();
         mode = 'result';
         clearLine();
         fever = 0;
         updateHUD();
+        const total = bricks.filter((b) => !b.solid).length;
+        const near = !won && remaining > 0 && remaining <= 3;
+        const detail =
+          score > previous
+            ? 'NEW BEST !'
+            : score < best
+              ? '自己ベストまであと ' + (best - score) + ' 点'
+              : score
+                ? '自己ベストと同点'
+                : '';
         const stats =
+          '<div class="eyebrow">STAGE 0' +
+          (stage + 1) +
+          ' / ' +
+          worlds[stage] +
+          '</div>' +
           '<strong>' +
           number(score) +
           '</strong><small>BEST ' +
           number(best) +
-          '</small><p>STAGE 0' +
-          (stage + 1) +
-          '　／　最大 ' +
+          '</small>' +
+          '<div class="record">' +
+          detail +
+          '</div>' +
+          '<div class="run"><span>' +
+          (won ? '全ステージクリア！' : near ? 'あと' + remaining + '個でクリア！' : '残り ' + remaining + ' 個') +
+          '</span><span>' +
+          (total - remaining) +
+          ' / ' +
+          total +
+          '</span></div>' +
+          '<div class="progress"><i style="width:' +
+          (100 * (total - remaining)) / total +
+          '%"></i></div>' +
+          '<p class="summary">最大 ' +
           maxCombo +
-          ' コンボ</p>';
+          ' コンボ　／　PERFECT ' +
+          perfectCount +
+          ' 回</p>';
         const buttons = [
           [
             'もう一度',
             () => {
               closeModal();
-              start();
+              start(true);
             },
           ],
-          ['タイトルに戻る', home],
         ];
-        if (!won && canReplay) {
-          buttons.unshift([
-            'この面で復活（0点）',
-            () => {
-              closeModal();
-              initAudio();
-              canReplay = false;
-              lives = 3;
-              score = maxCombo = charge = 0;
-              mode = 'play';
-              resetBall(false);
-              updateHUD();
-            },
-          ]);
-        }
-        modal(won ? 'ALL CLEAR' : 'GAME OVER', stats, buttons);
+        if (!won && canReplay) buttons.push(['この面で復活（0点）', continueStage]);
+        buttons.push(['タイトルに戻る', home]);
+        modal(won ? 'ALL CLEAR' : near ? 'SO CLOSE!' : 'GAME OVER', stats, buttons);
+        if (!won && canReplay) $('panel').querySelector('.link').classList.add('again');
       }
       function home() {
         record();
@@ -1867,7 +2237,7 @@
         bindOptions();
       };
       $('help').onclick = help;
-      $('startButton').onclick = start;
+      $('startButton').onclick = () => start();
       $('pause').onclick = pause;
       $('sound').onclick = () => {
         if (!prefs.volume) {
@@ -1906,7 +2276,7 @@
         const real = Math.max(0, (now - lastFrame) / 1000);
         lastFrame = now;
         const dt = Math.min(real, 0.1);
-        if (document.hidden || mode === 'pause' || mode === 'result') return;
+        if (document.hidden || mode === 'pause' || mode === 'result' || mode === 'choose') return;
         if (mode === 'home') {
           uiTime += dt;
           if (now - homeFrame < (light() ? 100 : 32)) return;
